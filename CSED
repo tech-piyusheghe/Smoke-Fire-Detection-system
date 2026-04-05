@@ -1,0 +1,111 @@
+#define BLYNK_TEMPLATE_ID "TMPL35yz57UkC"
+#define BLYNK_TEMPLATE_NAME "SMOKE or FLAME ALERT"
+#define BLYNK_AUTH_TOKEN "Y3L2t8mPazbm5AD-lWw421jhvehGIIUr"
+
+#include <WiFi.h>
+#include <WebServer.h>
+#include <BlynkSimpleEsp32.h>
+
+// -------- WiFi Details --------
+char ssid[] = "OPPO F19S";
+char pass[] = "x44xiprj";
+
+// -------- Pins --------
+#define GAS_DIGITAL 23
+#define IR_DIGITAL 22
+#define BUZZER 21
+
+#define RED_LED 4
+#define GREEN_LED 2
+
+WebServer server(80);
+BlynkTimer timer;
+
+String statusMessage = "SAFE";
+
+void handleRoot() {
+  String page = "<html><head><title>Smart Safety</title></head><body>";
+  page += "<h1>ESP32 Safety System</h1>";
+  page += "<h2>Status: " + statusMessage + "</h2>";
+  page += "</body></html>";
+  server.send(200, "text/html", page);
+}
+
+void checkSensors() {
+
+  int gasStatus = digitalRead(GAS_DIGITAL);
+  int irStatus = digitalRead(IR_DIGITAL);
+
+  if (gasStatus == 0) {
+    statusMessage = "SMOKE DETECTED!";
+    digitalWrite(BUZZER, HIGH);
+    digitalWrite(RED_LED, HIGH);
+    digitalWrite(GREEN_LED, LOW);
+
+    Blynk.logEvent("gas_alert", "⚠️ Gas Detected!");
+  }
+
+  else if (irStatus == 0) {
+    statusMessage = "FIRE DETECTED!";
+    digitalWrite(BUZZER, HIGH);
+    digitalWrite(RED_LED, HIGH);
+    digitalWrite(GREEN_LED, LOW);
+
+    Blynk.logEvent("fire_alert", "🔥 Fire Detected!");
+  }
+
+  else {
+    statusMessage = "SAFE";
+    digitalWrite(BUZZER, LOW);
+    digitalWrite(RED_LED, LOW);
+    digitalWrite(GREEN_LED, HIGH);
+  }
+
+  Serial.println(statusMessage);
+}
+
+void setup() {
+
+  Serial.begin(115200);
+  Blynk.logEvent("gas_alert", "Test Notification");
+
+  pinMode(GAS_DIGITAL, INPUT);
+  pinMode(IR_DIGITAL, INPUT);
+  pinMode(BUZZER, OUTPUT);
+  pinMode(RED_LED, OUTPUT);
+  pinMode(GREEN_LED, OUTPUT);
+
+  digitalWrite(RED_LED, LOW);
+  digitalWrite(GREEN_LED, HIGH);
+
+  // WiFi Connect
+  WiFi.begin(ssid, pass);
+  Serial.print("Connecting to WiFi");
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println("\nWiFi Connected!");
+  Serial.print("IP Address: ");
+  Serial.println(WiFi.localIP());
+
+  // Blynk Start
+  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+
+  // Web Server
+  server.on("/", handleRoot);
+  server.begin();
+
+  // Sensor check every 2 sec
+  timer.setInterval(2000L, checkSensors);
+}
+
+void loop() {
+
+  Blynk.run();
+  timer.run();
+  server.handleClient();
+
+}
